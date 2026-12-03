@@ -1,0 +1,71 @@
+name: Archive WeChat articles
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - urls.txt
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: archive-wechat-articles
+  cancel-in-progress: false
+
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Archive articles
+        id: archive
+        shell: bash
+        run: |
+          urls=()
+          while IFS= read -r line || [[ -n "$line" ]]; do
+            # 去掉首尾空白（也兼容 Windows 换行）
+            line="${line#"${line%%[![:space:]]*}"}"
+            line="${line%"${line##*[![:space:]]}"}"
+            [[ -z "$line" || "$line" == \#* ]] && continue
+            urls+=("$line")
+          done < urls.txt
+
+          if (( ${#urls[@]} == 0 )); then
+            echo "urls.txt 没有待处理的链接。"
+            exit 0
+          fi
+
+          python scripts/archive_articles.py --out articles -- "${urls[@]}"
+
+      - name: Commit and push archived files
+        # 单篇抓取失败时，仍提交其他已保存的文章；运行状态保持失败。
+        if: ${{ !cancelled() && (steps.archive.outcome == 'success' || steps.archive.outcome == 'failure') }}
+        shell: bash
+        run: |
+          if [[ ! -d articles ]]; then
+            exit 0
+          fi
+
+          git add -A -- articles/
+          if git diff --cached --quiet; then
+            echo "没有需要提交的变更。"
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Archive WeChat articles"
+          git push origin HEAD:main
