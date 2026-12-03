@@ -1,3 +1,32 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+微信公众号文章抓取器
+====================
+
+输入一篇公众号文章链接，抓取正文文字和配图，输出到指定目录：
+
+    <输出目录>/
+        <文章标题>/
+            <文章标题>.md      # 纯文字 markdown，图片用相对路径引用
+            images/
+                img_001.jpg
+                img_002.png
+                ...
+
+特点：只用 Python 标准库，无需 pip 安装任何依赖。
+
+用法：
+    python a.py https://mp.weixin.qq.com/s/xxxxxxxx
+    python a.py https://mp.weixin.qq.com/s/xxx -o D:\\durumu
+    python a.py URL1 URL2 URL3 -o D:\\durumu                     # 批量
+
+参数：
+    url                 一个或多个公众号文章链接
+    -o, --out           输出根目录，默认脚本所在的目录
+    --no-images         只保存文字，不下载图片
+    --timeout           单次请求超时秒数，默认 30
+"""
 
 import argparse
 import html as htmllib
@@ -452,11 +481,13 @@ def save_article(page, url, out_root, save_images=True, timeout=30, log=print):
     if not body.strip():
         raise RuntimeError("正文内容为空，可能是特殊排版（如图文卡片），无法提取文字。")
 
-    # --- 组装 md（标题 + 原文链接 + 正文；不写公众号名和发布时间）
+    # --- 组装 md（YAML 元数据 + 标题 + 正文；不写公众号名和发布时间）
     head = [
-        f"# {title}",
+        "---",
+        f"url: {url}",
+        "---",
         "",
-        f"原文链接：{url}",
+        f"# {title}",
         "",
     ]
 
