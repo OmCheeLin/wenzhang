@@ -6,7 +6,6 @@ const SHELL = [
   "./assets/tailwind.css",
   "./assets/app.js",
   "./assets/vendor/marked.min.js",
-  "./assets/缩略图.jpg",
   "./assets/icon-192.png",
   "./manifest.json",
 ];

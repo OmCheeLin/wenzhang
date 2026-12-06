@@ -1,7 +1,7 @@
-// 由 assets/缩略图.jpg 生成 PWA 图标；PNG 产物提交进仓库，运行时不依赖 sharp
+// 由 assets/thumb.jpg 生成 PWA 图标；PNG 产物提交进仓库，运行时不依赖 sharp
 import sharp from "sharp";
 
-const src = "assets/缩略图.jpg";
+const src = "assets/thumb.jpg";
 const sizes = [
   [192, "assets/icon-192.png"],
   [512, "assets/icon-512.png"],

@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var THUMB = "./assets/缩略图.jpg";
+  var THUMB = "./assets/thumb.jpg";
   var DATA_URL = "./assets/articles.json";
   var OPENCC_URL = "./assets/vendor/opencc-cn2t.min.js";
 
@@ -182,7 +182,7 @@
   }
 
   function thumb() {
-    return '<img src="' + THUMB + '" alt="" loading="lazy" decoding="async" width="96" height="72" ' +
+    return '<img src="' + THUMB + '" alt="" loading="lazy" decoding="async" fetchpriority="low" width="96" height="72" ' +
       'class="lazy-img h-[72px] w-[96px] shrink-0 rounded-lg object-cover">';
   }
 
@@ -570,7 +570,16 @@
       })
       .then(function (d) {
         state.data = d;
-        if (state.lang === "zh-TW") ensureConverter().then(render); else render();
+        // 先渲染，不等繁体转换包；转换包到位后再就地转换。
+        render();
+        if (state.lang === "zh-TW") {
+          ensureConverter().then(function (conv) {
+            if (!conv) return;
+            applyChrome();
+            convertContent(document.body);
+            document.title = T("brand") + " · " + T("slogan");
+          });
+        }
       })
       .catch(function () {
         view.innerHTML = '<p class="py-16 text-center text-sm text-muted">' + esc(T("loadFail")) + "</p>";
