@@ -1,5 +1,5 @@
 /* 法汇网 service worker：外壳与文本走「网络优先」，断网时回落缓存；图片交给浏览器 HTTP 缓存 */
-const VERSION = "fahui-v2";
+const VERSION = "fahui-v3";
 
 /* 版本号的作用：每次改动前端（尤其是 app.js / css）都要 +1。
    activate 时会删除所有非当前版本的缓存，避免旧的 app.js 一直卡在本地。 */
@@ -8,10 +8,19 @@ const SHELL = [
   "./index.html",
   "./assets/tailwind.css",
   "./assets/app.js",
+  "./assets/thumb.jpg",
   "./assets/vendor/marked.min.js",
   "./assets/icon-192.png",
   "./manifest.json",
 ];
+
+/* 列表缩略图：全站共用一张，缓存优先，命中后再后台刷新。
+   文章内的大图不缓存（一共 200MB 上下），交给浏览器 HTTP 缓存。 */
+const THUMB = "/assets/thumb.jpg";
+
+function isThumb(url) {
+  return url.pathname.endsWith(THUMB);
+}
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -43,7 +52,25 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  // 图片/字体等大文件：直接走网络，靠浏览器缓存，不塞进 sw 缓存
+  // 列表缩略图：缓存优先，命中即返回，同时后台悄悄更新一份新版本
+  if (isThumb(url)) {
+    event.respondWith(
+      caches.open(VERSION).then((cache) =>
+        cache.match(req).then((hit) => {
+          const fresh = fetch(req)
+            .then((res) => {
+              if (res && res.ok) cache.put(req, res.clone());
+              return res;
+            })
+            .catch(() => undefined);
+          return hit || fresh.then((r) => r || Response.error());
+        })
+      )
+    );
+    return;
+  }
+
+  // 其他图片/字体等大文件：直接走网络，靠浏览器缓存，不塞进 sw 缓存
   if (/\.(jpe?g|png|gif|webp|svg|ico|woff2?)$/i.test(url.pathname)) return;
 
   // 其余请求（页面、css、js、索引、文章）：网络优先，失败回落缓存。

@@ -71,11 +71,17 @@
   .tab {
     @apply shrink-0 rounded-full px-3 py-1.5 text-sm text-muted transition-colors;
   }
-  .tab:hover {
-    @apply bg-accent-soft/70 text-accent;
+  /* 只在真正支持悬停的设备上给 hover 反馈：
+     触屏点过的元素会一直保持 :hover 状态，看起来就像被选中了，
+     和 .is-active 撞在一起就会出现「两个选中」的假象。 */
+  @media (hover: hover) {
+    .tab:hover {
+      @apply bg-accent-soft/70 text-accent;
+    }
   }
   .tab.is-active {
     @apply bg-accent-soft font-medium text-accent;
+    box-shadow: inset 0 0 0 1px rgba(138, 59, 44, 0.15);
   }
 
   /* 列表卡片里的两行截断标题 */

@@ -271,7 +271,7 @@
     var current = active || "";
     var items = state.data.articles.filter(function (a) { return !current || a.cat === current; });
 
-    var chips = '<div class="-mx-1 mb-4 flex gap-2 overflow-x-auto px-1 pb-1">' +
+    var chips = '<div data-chips class="-mx-1 mb-4 flex gap-2 overflow-x-auto px-1 pb-1">' +
       '<a href="#/cat" class="tab' + (current ? "" : " is-active") + '">' + esc(T("all")) + "</a>" +
       cats.map(function (c) {
         return '<a href="#/cat/' + encodeURIComponent(c.name) + '" class="tab' + (c.name === current ? " is-active" : "") + '">' +
@@ -289,6 +289,17 @@
     convertContent(view);
     bindLazyImages(view);
     document.title = (current || T("navCat")) + " · " + T("brand");
+
+    // 重建 DOM 会让横向标签栏回到最左。把当前选中的标签滚回视野内，
+    // 否则选了右边的分类，高亮却滑到屏幕外，看着像是没选中。
+    var chipsEl = view.querySelector("[data-chips]");
+    var activeEl = chipsEl && chipsEl.querySelector(".is-active");
+    if (chipsEl && activeEl) {
+      var box = chipsEl.getBoundingClientRect();
+      var chip = activeEl.getBoundingClientRect();
+      var offset = (chip.left - box.left) - (box.width - chip.width) / 2;
+      chipsEl.scrollLeft = Math.max(0, chipsEl.scrollLeft + offset);
+    }
   }
 
   /* ---------------------------------------------------------------- 搜索 */
