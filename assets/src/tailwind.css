@@ -84,6 +84,19 @@
     box-shadow: inset 0 0 0 1px rgba(138, 59, 44, 0.15);
   }
 
+  /* 文章页右上角的「复制全文」 */
+  .copy-btn {
+    @apply ml-auto inline-flex shrink-0 items-center gap-1.5 rounded-full border border-line px-3 py-1.5 text-xs text-muted transition-colors;
+  }
+  @media (hover: hover) {
+    .copy-btn:hover {
+      @apply border-accent/40 text-accent;
+    }
+  }
+  .copy-btn.is-done {
+    @apply border-accent/40 bg-accent-soft/60 text-accent;
+  }
+
   /* 列表卡片里的两行截断标题 */
   .clamp-2 {
     display: -webkit-box;

@@ -25,6 +25,7 @@
       searchResult: "搜索结果", searchFor: "关于", searchEmpty: "没有找到相关文章，换个词试试。",
       searchTip: "输入关键词开始搜索",
       backCat: "返回分类", prev: "上一篇", next: "下一篇", home: "首页",
+      copyAll: "复制全文", copied: "已复制", copyFail: "复制失败",
       loading: "正在加载…", loadFail: "文章加载失败，请稍后重试。",
       langs: "繁体中文",
       aboutTitle: "关于本站",
@@ -48,6 +49,7 @@
       searchResult: "搜尋結果", searchFor: "關於", searchEmpty: "沒有找到相關文章，換個詞試試。",
       searchTip: "輸入關鍵詞開始搜尋",
       backCat: "返回分類", prev: "上一篇", next: "下一篇", home: "首頁",
+      copyAll: "複製全文", copied: "已複製", copyFail: "複製失敗",
       loading: "正在載入…", loadFail: "文章載入失敗，請稍後重試。",
       langs: "简体中文",
       aboutTitle: "關於本站",
@@ -83,6 +85,51 @@
 
   function encodePath(p) {
     return String(p).split("/").map(encodeURIComponent).join("/");
+  }
+
+  /* 写剪贴板：优先异步 API（需 https），不可用时退回 execCommand。返回是否成功。 */
+  function writeClipboard(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+      return navigator.clipboard.writeText(text)
+        .then(function () { return true; })
+        .catch(function () { return legacyCopy(text); });
+    }
+    return Promise.resolve(legacyCopy(text));
+  }
+
+  function legacyCopy(text) {
+    var ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.top = "-9999px";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    ta.setSelectionRange(0, ta.value.length);
+    var ok = false;
+    try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+    document.body.removeChild(ta);
+    return ok;
+  }
+
+  /* 取「标题 + 正文」的纯文本，跟着站点语言走 */
+  function postPlainText(fallbackTitle) {
+    var h1 = $("h1", view);
+    var bodyEl = $(".article-body", view);
+    var head = ((h1 && h1.textContent) || fallbackTitle || "").trim();
+    var text = (head + "\n\n" + (bodyEl ? bodyEl.innerText : ""))
+      .replace(/\r\n?/g, "\n")
+      .replace(/[ \t]+\n/g, "\n")
+      .replace(/\n{3,}/g, "\n\n")
+      .trim();
+    // 繁体模式下补一次转换：DOM 通常已经转过，转过的文本再转结果不变；
+    // 万一转换包当时还没加载好，这里能兜住，保证复制出来的和语言设置一致。
+    if (state.lang === "zh-TW" && state.conv) {
+      var conv = state.conv(text);
+      if (conv && conv !== text) text = conv;
+    }
+    return text;
   }
 
   function postHref(p) {
@@ -354,6 +401,27 @@
     return { meta: m[1], body: text.slice(m[0].length) };
   }
 
+  function bindCopyButton(fallbackTitle) {
+    var btn = $("[data-copy]", view);
+    if (!btn) return;
+    var label = $("[data-copy-label]", btn);
+
+    btn.addEventListener("click", function () {
+      writeClipboard(postPlainText(fallbackTitle)).then(function (ok) {
+        var msg = ok ? T("copied") : T("copyFail");
+        btn.classList.toggle("is-done", ok);
+        btn.setAttribute("aria-label", msg);
+        if (label) label.textContent = msg;
+        clearTimeout(btn._timer);
+        btn._timer = setTimeout(function () {
+          btn.classList.remove("is-done");
+          btn.setAttribute("aria-label", T("copyAll"));
+          if (label) label.textContent = T("copyAll");
+        }, 1800);
+      });
+    });
+  }
+
   function renderPost(path) {
     var a = null;
     for (var i = 0; i < state.data.articles.length; i++) {
@@ -408,7 +476,17 @@
         pager += "</nav>";
       }
 
-      view.innerHTML = '<div class="mb-4 flex items-center gap-2">' + crumbs + "</div>" +
+      var copyBtn =
+        '<button type="button" data-copy class="copy-btn" aria-label="' + esc(T("copyAll")) + '">' +
+          '<svg viewBox="0 0 24 24" class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" ' +
+            'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+            '<rect x="9" y="9" width="11" height="11" rx="2"></rect>' +
+            '<path d="M5 15V5a2 2 0 0 1 2-2h10"></path>' +
+          "</svg>" +
+          '<span data-copy-label>' + esc(T("copyAll")) + "</span>" +
+        "</button>";
+
+      view.innerHTML = '<div class="mb-4 flex items-center gap-2">' + crumbs + copyBtn + "</div>" +
         '<article class="rounded-2xl border border-line bg-card px-4 py-6 sm:px-8 sm:py-8">' +
           '<h1 class="font-serif text-[22px] leading-snug text-ink sm:text-2xl">' + esc(title) + "</h1>" +
           '<p class="mt-2 flex items-center gap-2 text-xs text-muted">' +
@@ -420,6 +498,7 @@
 
       convertContent(view);
       bindLazyImages(view);
+      bindCopyButton(title);
       document.title = title + " · " + T("brand");
     }).catch(function () {
       view.innerHTML = '<div class="mb-4 flex items-center gap-2">' + crumbs + "</div>" +

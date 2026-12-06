@@ -1,5 +1,5 @@
 /* 法汇网 service worker：外壳与文本走「网络优先」，断网时回落缓存；图片交给浏览器 HTTP 缓存 */
-const VERSION = "fahui-v3";
+const VERSION = "fahui-v4";
 
 /* 版本号的作用：每次改动前端（尤其是 app.js / css）都要 +1。
    activate 时会删除所有非当前版本的缓存，避免旧的 app.js 一直卡在本地。 */
