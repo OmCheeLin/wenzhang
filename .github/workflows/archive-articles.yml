@@ -4,8 +4,9 @@ on:
   push:
     branches: [main]
     paths:
-      - 'urls.txt'
-      - '**/urls.txt'
+      - 'articles/**/urls.txt'
+      # 手动改标题、修正文、新增文章时也要重建站点索引
+      - 'articles/**/*.md'
   workflow_dispatch:
     inputs:
       base_sha:
@@ -74,7 +75,7 @@ jobs:
           changes = git(
               "diff", "--name-status", "-z", "--no-renames",
               "--diff-filter=AM", base, head, "--",
-              ":(top,glob)**/urls.txt",
+              ":(top,glob)articles/**/urls.txt",
           ).split(b"\0")
 
           # 汇总每个清单里的新增链接，整体一次性交给脚本。
@@ -99,6 +100,11 @@ jobs:
 
           sys.exit(1 if failed else 0)
           PY
+
+      - name: Rebuild site index
+        # 即使有链接抓取失败，也把已归档的部分先发布出去。
+        if: ${{ !cancelled() }}
+        run: python scripts/build_site_index.py
 
       - name: Commit and push archived files
         # 有链接抓取失败时，仍提交已经生成的文件，工作流保持失败状态。

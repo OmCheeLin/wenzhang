@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>法汇网</title>
+<meta name="description" content="法汇网 · 护持弘扬一切善法，度一切如母有情众。收录善法文章，可离线保存到主屏幕。">
+<meta name="theme-color" content="#f7f4ed">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="法汇网">
+<link rel="manifest" href="./manifest.json">
+<link rel="apple-touch-icon" href="./assets/icon-180.png">
+<link rel="icon" href="./assets/icon-192.png">
+<link rel="stylesheet" href="./assets/tailwind.css">
+</head>
+<body class="min-h-screen bg-paper font-sans text-ink antialiased">
+
+<header class="sticky top-0 z-30 border-b border-line bg-paper/95 backdrop-blur">
+  <div class="mx-auto w-full max-w-4xl px-4">
+    <!-- 品牌行 -->
+    <div class="flex h-14 items-center gap-3">
+      <a href="#/" class="flex shrink-0 items-baseline gap-2">
+        <span class="font-serif text-xl tracking-wide text-accent" data-i18n="brand">法汇网</span>
+      </a>
+      <nav class="ml-4 hidden items-center gap-1 md:flex" id="tabsDesk">
+        <a href="#/" class="tab" data-nav="home" data-i18n="navHome">首页</a>
+        <a href="#/cat" class="tab" data-nav="cat" data-i18n="navCat">分类</a>
+        <a href="#/about" class="tab" data-nav="about" data-i18n="navAbout">关于</a>
+      </nav>
+      <div class="flex flex-1 items-center justify-end gap-2">
+        <label class="relative hidden sm:block">
+          <input id="q" type="search" autocomplete="off"
+                 class="w-44 rounded-full border border-line bg-card px-4 py-1.5 pl-9 text-sm outline-none transition-all placeholder:text-muted/70 focus:w-56 focus:border-accent/40"
+                 data-i18n-ph="searchPlaceholder">
+          <svg class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
+               viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path>
+          </svg>
+        </label>
+        <button id="langBtn" type="button"
+                class="whitespace-nowrap rounded-full border border-line px-3 py-1.5 text-xs text-muted transition-colors hover:border-accent/40 hover:text-accent">简体中文</button>
+      </div>
+    </div>
+    <!-- 移动端导航 -->
+    <nav class="-mx-1 flex items-center gap-1 overflow-x-auto pb-2 md:hidden" id="tabsMob">
+      <a href="#/" class="tab" data-nav="home" data-i18n="navHome">首页</a>
+      <a href="#/cat" class="tab" data-nav="cat" data-i18n="navCat">分类</a>
+      <a href="#/about" class="tab" data-nav="about" data-i18n="navAbout">关于</a>
+    </nav>
+    <!-- 移动端搜索 -->
+    <div class="pb-2 sm:hidden">
+      <input id="qMob" type="search" autocomplete="off"
+             class="w-full rounded-full border border-line bg-card px-4 py-2 text-sm outline-none placeholder:text-muted/70 focus:border-accent/40"
+             data-i18n-ph="searchPlaceholder">
+    </div>
+  </div>
+</header>
+
+<main id="view" class="mx-auto w-full max-w-4xl px-4 pb-16 pt-6"></main>
+
+<footer class="border-t border-line bg-card/60">
+  <div class="mx-auto w-full max-w-4xl px-4 py-8 text-center text-xs leading-relaxed text-muted">
+    <p class="font-serif text-sm text-ink/70" data-i18n="slogan">护持弘扬一切善法，度一切如母有情众</p>
+    <p class="mt-3" data-i18n="footerNote">本站内容整理自公开的善法文章，仅供学习交流。</p>
+    <p class="mt-1">
+      <span data-i18n="footerContact">发现纰漏、投稿或推荐好文，请联系</span>
+      <a class="text-accent underline underline-offset-2" href="mailto:wangyi2030@2925.com">wangyi2030@2925.com</a>
+    </p>
+    <p class="mt-3 text-muted/70">© <span id="year"></span> 法汇网</p>
+  </div>
+</footer>
+
+<script src="./assets/vendor/marked.min.js" defer></script>
+<script src="./assets/app.js" defer></script>
+</body>
+</html>

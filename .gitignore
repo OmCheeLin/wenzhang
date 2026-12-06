@@ -1,0 +1,13 @@
+# 前端构建依赖，不进仓库（编译产物已提交）
+node_modules/
+npm-debug.log*
+
+# 系统垃圾
+.DS_Store
+Thumbs.db
+
+# Python
+__pycache__/
+*.pyc
+
+.vscode

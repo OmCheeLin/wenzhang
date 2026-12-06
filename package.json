@@ -1,0 +1,17 @@
+{
+  "name": "fahui-site",
+  "private": true,
+  "description": "法汇网",
+  "scripts": {
+    "build:css": "tailwindcss -i ./assets/src/tailwind.css -o ./assets/tailwind.css --minify",
+    "build:icons": "node scripts/make_icons.mjs",
+    "build": "npm run build:css && npm run build:icons"
+  },
+  "devDependencies": {
+    "marked": "12.0.2",
+    "opencc-js": "1.0.5",
+    "sharp": "0.33.5",
+    "tailwindcss": "3.4.17",
+    "terser": "^5.51.4"
+  }
+}
