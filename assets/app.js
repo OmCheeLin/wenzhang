@@ -560,6 +560,15 @@
     });
 
     if ("serviceWorker" in navigator && location.protocol.indexOf("http") === 0) {
+      // 只有「本来就有旧版 worker 在管这个页面」时才自动刷新一次，
+      // 避免首次安装时 controllerchange 引起的多余跳转。
+      var hadController = !!navigator.serviceWorker.controller;
+      var reloaded = false;
+      navigator.serviceWorker.addEventListener("controllerchange", function () {
+        if (!hadController || reloaded) return;
+        reloaded = true;
+        location.reload();
+      });
       navigator.serviceWorker.register("./sw.js").catch(function () {});
     }
 
