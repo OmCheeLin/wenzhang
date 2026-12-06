@@ -1,5 +1,5 @@
 ---
-url: https://mp.weixin.qq.com/s/X0gMGdAUhCbxbCUi-6ZARg
+updated_at: 2026-10-19
 ---
 
 # 四个真实的案例告诉你piaochang，一夜情代价惨烈，人万不可xieyin【戒友投稿】

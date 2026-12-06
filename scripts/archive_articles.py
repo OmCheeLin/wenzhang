@@ -16,6 +16,11 @@
 
 特点：只用 Python 标准库，无需 pip 安装任何依赖。
 
+节奏控制与容错都在本脚本里完成：
+    * 本次任务超过 THROTTLE_THRESHOLD 篇时，相邻两篇之间随机等待 THROTTLE_WAIT 秒
+    * 单篇抓取失败会等待 RETRY_WAIT 秒后重试，最多重试 ARTICLE_RETRIES 次
+    * 结束时打印汇总，逐条列出失败的文章
+
 用法：
     python a.py https://mp.weixin.qq.com/s/xxxxxxxx
     python a.py https://mp.weixin.qq.com/s/xxx -o D:\\durumu
@@ -31,11 +36,13 @@
 import argparse
 import html as htmllib
 import os
+import random
 import re
 import sys
 import time
 import urllib.error
 import urllib.request
+from datetime import datetime, timedelta, timezone
 from html.parser import HTMLParser
 from urllib.parse import urlparse, parse_qs
 
@@ -69,6 +76,26 @@ BLOCK_TAGS = {
 DROP_TAGS = {"script", "style", "noscript", "svg", "iframe", "video", "audio", "canvas", "button", "input"}
 
 MAX_TITLE_LEN = 80
+
+# ---------------------------------------------------------------- 节奏与容错
+
+# 本次任务超过这个篇数就放慢节奏，避免被微信限流
+THROTTLE_THRESHOLD = 10
+# 放慢时相邻两篇之间的随机等待秒数区间
+THROTTLE_WAIT = (10, 30)
+# 单篇失败后的重试次数，以及重试前等待的秒数
+ARTICLE_RETRIES = 1
+RETRY_WAIT = 120
+# 未开启限速时，相邻两篇之间的固定间隔
+PLAIN_WAIT = 1.0
+
+# 归档时间统一按北京时间算，避免 GitHub runner 的 UTC 在早上差一天
+CN_TZ = timezone(timedelta(hours=8))
+
+
+def today_str():
+    """返回北京时间的 yyyy-MM-dd。"""
+    return datetime.now(CN_TZ).strftime("%Y-%m-%d")
 
 
 # ---------------------------------------------------------------- 网络请求
@@ -481,10 +508,10 @@ def save_article(page, url, out_root, save_images=True, timeout=30, log=print):
     if not body.strip():
         raise RuntimeError("正文内容为空，可能是特殊排版（如图文卡片），无法提取文字。")
 
-    # --- 组装 md（YAML 元数据 + 标题 + 正文；不写公众号名和发布时间）
+    # --- 组装 md（YAML 元数据 + 标题 + 正文；只记抓取日期，不写公众号名和发布时间）
     head = [
         "---",
-        f"url: {url}",
+        f"updated_at: {today_str()}",
         "---",
         "",
         f"# {title}",
@@ -506,6 +533,48 @@ def save_article(page, url, out_root, save_images=True, timeout=30, log=print):
         "md": md_path,
         "images": len(saved),
     }
+
+
+def crawl_with_retry(url, out_root, save_images=True, timeout=30,
+                     retries=ARTICLE_RETRIES, retry_wait=RETRY_WAIT):
+    """抓一篇；失败就等一会儿再重试，重试用完仍失败则抛出最后一次的错误。"""
+    last_err = None
+    for attempt in range(retries + 1):
+        try:
+            return crawl(url, out_root, save_images=save_images, timeout=timeout)
+        except Exception as e:  # noqa: BLE001
+            last_err = e
+            if attempt == retries:
+                break
+            print(
+                f"[重试] 第 {attempt + 1}/{retries} 次失败，等待 {retry_wait} 秒后重试。",
+                flush=True,
+            )
+            print(f"       原因：{e}", flush=True)
+            time.sleep(retry_wait)
+    raise last_err
+
+
+def print_summary(total, ok, failures, out_root):
+    """打印本次运行的汇总，失败的文章逐条列出。"""
+    def one_line(text):
+        return re.sub(r"\s+", " ", str(text)).strip()
+
+    print("\n" + "=" * 60, flush=True)
+    print("抓取汇总", flush=True)
+    print("=" * 60, flush=True)
+    print(f"任务 {total} 篇：成功 {ok} 篇，失败 {len(failures)} 篇", flush=True)
+    print(f"输出目录：{out_root}", flush=True)
+
+    if failures:
+        print("\n失败清单：", flush=True)
+        for i, (url, hint, err) in enumerate(failures, 1):
+            label = f"{hint}  " if hint else ""
+            print(f"  {i}. {label}{url}", flush=True)
+            print(f"     原因：{one_line(err)}", flush=True)
+    else:
+        print("\n全部成功。", flush=True)
+    print("=" * 60, flush=True)
 
 
 def main():
@@ -553,6 +622,7 @@ def main():
 
     # 先把"合集链接"展开成一堆文章链接
     tasks = []          # [(url, 备注)]
+    failures = []       # [(url, 备注, 错误信息)]
     for raw in args.urls:
         url = raw.strip()
         if not url:
@@ -563,9 +633,11 @@ def main():
                 name, total, items = fetch_album(url, timeout=args.timeout)
             except Exception as e:  # noqa: BLE001
                 print(f"[失败] 合集解析失败: {url}\n  {e}", file=sys.stderr)
+                failures.append((url, "合集链接", e))
                 continue
             if not items:
                 print(f"[警告] 合集《{name}》没解析到任何文章", file=sys.stderr)
+                failures.append((url, "合集链接", f"合集《{name}》没解析到任何文章"))
                 continue
             if args.limit:
                 items = items[:args.limit]
@@ -575,24 +647,40 @@ def main():
         else:
             tasks.append((url, ""))
 
-    ok, fail = 0, 0
+    # 篇数多的时候放慢节奏，免得被微信限流
+    throttle = len(tasks) > THROTTLE_THRESHOLD
+    if throttle:
+        print(
+            f"本次共 {len(tasks)} 篇，超过 {THROTTLE_THRESHOLD} 篇，"
+            f"相邻两篇之间随机等待 {THROTTLE_WAIT[0]}~{THROTTLE_WAIT[1]} 秒。\n",
+            flush=True,
+        )
+
+    ok = 0
     for i, (url, hint) in enumerate(tasks, 1):
         if len(tasks) > 1:
             print(f"===== 第 {i}/{len(tasks)} 篇{f'：{hint}' if hint else ''} =====")
         try:
-            res = crawl(url, out_root,
-                        save_images=not args.no_images,
-                        timeout=args.timeout)
+            res = crawl_with_retry(url, out_root,
+                                   save_images=not args.no_images,
+                                   timeout=args.timeout)
             print(f"[完成] {res['dir']}")
             ok += 1
         except Exception as e:  # noqa: BLE001
             print(f"[失败] {url}\n  {e}", file=sys.stderr)
-            fail += 1
-        if len(tasks) > 1 and i < len(tasks):
-            time.sleep(1.0)          # 稍微放慢，别把接口打急了
+            failures.append((url, hint, e))
 
-    print(f"\n共处理 {ok + fail} 篇，成功 {ok} 篇，失败 {fail} 篇。输出目录：{out_root}")
-    return 0 if fail == 0 else 1
+        # 只要还有下一篇就等待：篇数多时随机等，篇数少时固定等一小会儿
+        if i < len(tasks):
+            if throttle:
+                wait = random.randint(*THROTTLE_WAIT)
+                print(f"      等待 {wait} 秒再抓下一篇…", flush=True)
+                time.sleep(wait)
+            else:
+                time.sleep(PLAIN_WAIT)
+
+    print_summary(len(tasks), ok, failures, out_root)
+    return 0 if not failures else 1
 
 
 if __name__ == "__main__":

@@ -1,5 +1,5 @@
 ---
-url: https://mp.weixin.qq.com/s/7v-PbjUjiriC4CflgDcBKA
+updated_at: 2026-11-13
 ---
 
 # 公共厕所里面刻上去的sq网站和赌博网站清理方法

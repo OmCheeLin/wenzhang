@@ -42,11 +42,9 @@ jobs:
         run: |
           python - <<'PY'
           import os
-          import random
           import re
           import subprocess
           import sys
-          import time
           from pathlib import Path
 
           def git(*args):
@@ -79,7 +77,7 @@ jobs:
               ":(top,glob)**/urls.txt",
           ).split(b"\0")
 
-          # 先汇总所有清单里的新增链接，再决定是否逐篇限速。
+          # 汇总每个清单里的新增链接，整体一次性交给脚本。
           entries = iter(changes[:-1])
           batches = []
           for status, raw_path in zip(entries, entries):
@@ -87,37 +85,17 @@ jobs:
               old = set(read_urls(base, path)) if status == b"M" else set()
               new_urls = [url for url in read_urls(head, path) if url not in old]
               if new_urls:
-                  out_dir = str(Path(path).parent)
-                  batches.append((path, out_dir, new_urls))
-
-          total = sum(len(urls) for _, _, urls in batches)
-          throttle = total > 10
-          print(
-              f"共 {total} 个待抓链接，{'启用' if throttle else '不启用'}随机等待。",
-              flush=True,
-          )
+                  batches.append((path, str(Path(path).parent), new_urls))
 
           failed = False
-          attempted = 0
           for path, out_dir, urls in batches:
               print(f"{path}：新增 {len(urls)} 个链接，输出到 {out_dir}", flush=True)
-              groups = ([url] for url in urls) if throttle else [urls]
-              for group in groups:
-                  result = subprocess.run([
-                      sys.executable, "scripts/archive_articles.py",
-                      "--out", out_dir, "--", *group,
-                  ])
-                  failed = failed or result.returncode != 0
-                  attempted += len(group)
-
-                  # 无论本次抓取是否成功，只要还有下一篇就等待。
-                  if throttle and attempted < total:
-                      delay = random.randint(10, 30)
-                      print(
-                          f"已尝试 {attempted}/{total}，等待 {delay} 秒再抓下一篇。",
-                          flush=True,
-                      )
-                      time.sleep(delay)
+              # 限速节奏、失败重试、结果汇总全部由脚本处理。
+              result = subprocess.run([
+                  sys.executable, "scripts/archive_articles.py",
+                  "--out", out_dir, "--", *urls,
+              ])
+              failed = failed or result.returncode != 0
 
           sys.exit(1 if failed else 0)
           PY

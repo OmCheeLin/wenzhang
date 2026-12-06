@@ -1,5 +1,5 @@
 ---
-url: https://mp.weixin.qq.com/s/ZP4toLaUov9cD4QfUPwzDw
+updated_at: 2026-01-03
 ---
 
 # 戒2640天经验分享：jiese只有进行时，没有完成时，坚持日课真的很重要！

@@ -1,5 +1,5 @@
 ---
-url: https://mp.weixin.qq.com/s/IJwfAJBm6iY204mq1rZ8eA
+updated_at: 2026-09-22
 ---
 
 # 十年xieyin路，我差点把自己活成了一场灾难
